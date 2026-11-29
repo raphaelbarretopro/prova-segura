@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; background:#f3f5f8; color:#1d2633; margin:0; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+  .card { background:#fff; max-width:640px; width:92%; padding:36px; border-radius:14px; box-shadow:0 4px 24px rgba(0,0,0,.08); }
+  h1 { margin:0 0 10px; font-size:24px; }
+  p { line-height:1.55; }
+  .erro { background:#fdecec; border-left:4px solid #c62828; padding:12px 16px; border-radius:6px; }
+  pre { background:#f0f2f5; padding:12px; border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-all; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 id="titulo">Verificando o ambiente da prova…</h1>
+  <p id="texto">Aguarde alguns segundos.</p>
+  <pre id="diag" class="hidden"></pre>
+</div>
+<script>
+/* ============ CONFIGURAÇÃO (o professor preenche uma vez) ============ */
+const CONFIG = {
+  // URL do App da Web do Apps Script (termina em /exec)
+  LOG_URL: 'COLE_AQUI_A_URL_DO_APPS_SCRIPT',
+  // true  = só abre a prova dentro do Take a Test em modo bloqueado
+  // false = abre sempre, mas registra na planilha se estava fora do modo bloqueado
+  EXIGIR_MODO_BLOQUEADO: true
+};
+/* ===================================================================== */
+
+const params = new URLSearchParams(location.search);
+const form = params.get('form');
+const entry = params.get('e');
+const diag = params.has('diag');
+
+function gerarCodigo() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const n = crypto.getRandomValues(new Uint8Array(10));
+  return 'TT-' + Array.from(n, b => letras[b % letras.length]).join('');
+}
+
+// Consulta a API do Take a Test (Microsoft). Se não existir, não é ambiente seguro.
+function verificarAmbiente() {
+  return new Promise(resolve => {
+    const sb = window.SecureBrowser || window.browser;
+    const fn = sb && sb.security && sb.security.isEnvironmentSecure;
+    if (typeof fn !== 'function') return resolve({ api: false, seguro: false, bruto: 'API do Take a Test não encontrada' });
+    const t = setTimeout(() => resolve({ api: true, seguro: false, bruto: 'sem resposta da API (timeout)' }), 4000);
+    try {
+      fn.call(sb.security, res => {
+        clearTimeout(t);
+        let dados = res;
+        try { if (typeof res === 'string') dados = JSON.parse(res); } catch (e) {}
+        const seguro = !!(dados && (dados.secure === true || dados.secure === 'true'));
+        resolve({ api: true, seguro, bruto: typeof res === 'string' ? res : JSON.stringify(res) });
+      });
+    } catch (e) {
+      clearTimeout(t);
+      resolve({ api: true, seguro: false, bruto: 'erro: ' + e.message });
+    }
+  });
+}
+
+function registrar(dados) {
+  if (!CONFIG.LOG_URL.startsWith('https://')) return Promise.resolve();
+  const envio = fetch(CONFIG.LOG_URL, {
+    method: 'POST', mode: 'no-cors', keepalive: true,
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(dados)
+  }).catch(() => {});
+  // não deixa o aluno travado se a rede estiver lenta
+  return Promise.race([envio, new Promise(r => setTimeout(r, 3000))]);
+}
+
+function mostrar(titulo, texto, erro) {
+  document.getElementById('titulo').textContent = titulo;
+  const p = document.getElementById('texto');
+  p.textContent = texto;
+  p.className = erro ? 'erro' : '';
+}
+
+(async () => {
+  if (!form || !/^(e\/)?[\w-]+$/.test(form) || !entry || !/^\d+$/.test(entry)) {
+    return mostrar('Link inválido', 'Abra a prova pelo link publicado no Classroom.', true);
+  }
+
+  const amb = await verificarAmbiente();
+  const codigo = gerarCodigo();
+
+  if (diag) {
+    const d = document.getElementById('diag');
+    d.textContent = 'Diagnóstico\nAPI encontrada: ' + amb.api + '\nModo bloqueado: ' + amb.seguro +
+      '\nResposta: ' + amb.bruto + '\nNavegador: ' + navigator.userAgent;
+    d.classList.remove('hidden');
+  }
+
+  const liberado = amb.seguro || !CONFIG.EXIGIR_MODO_BLOQUEADO;
+
+  await registrar({
+    evento: liberado ? 'prova liberada' : 'BLOQUEADA: fora do modo bloqueado',
+    token: codigo, form, seguro: amb.seguro, api: amb.api,
+    raw: amb.bruto, ua: navigator.userAgent
+  });
+
+  if (!liberado) {
+    return mostrar('Prova não liberada',
+      'A prova só pode ser feita no modo bloqueado. Volte ao Classroom e use o botão “Iniciar prova”. Esta tentativa foi registrada.', true);
+  }
+
+  if (diag) return mostrar('Ambiente verificado', 'Modo diagnóstico: a prova não foi aberta. Código gerado: ' + codigo);
+
+  mostrar('Abrindo a prova…', 'Seu código da sessão é ' + codigo + '. Não altere esse campo no formulário.');
+  location.replace('https://docs.google.com/forms/d/' + form + '/viewform?usp=pp_url&entry.' + entry + '=' + codigo);
+})();
+</script>
+</body>
+</html>

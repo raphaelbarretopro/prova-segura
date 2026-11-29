@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iniciar avaliação</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; background:#f3f5f8; color:#1d2633; margin:0; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+  .card { background:#fff; max-width:640px; width:92%; padding:36px; border-radius:14px; box-shadow:0 4px 24px rgba(0,0,0,.08); }
+  h1 { margin:0 0 6px; font-size:26px; }
+  p, li { line-height:1.55; }
+  .btn { display:inline-block; background:#0b5cad; color:#fff; text-decoration:none; font-size:20px; font-weight:600; padding:16px 34px; border-radius:10px; margin:18px 0; border:0; cursor:pointer; }
+  .btn:hover { background:#094a8b; }
+  .aviso { background:#fff6e0; border-left:4px solid #e0a100; padding:12px 16px; border-radius:6px; }
+  .fallback { margin-top:24px; font-size:14px; color:#4a5566; }
+  input { width:100%; padding:10px; box-sizing:border-box; border:1px solid #c9d1dc; border-radius:6px; font-family:Consolas, monospace; font-size:13px; }
+  .small { padding:8px 14px; font-size:14px; margin:8px 0 0; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- Tela do ALUNO: link com ?form=...&e=... -->
+  <div id="aluno" class="hidden">
+    <h1>Avaliação</h1>
+    <p>A prova vai abrir em <strong>modo bloqueado</strong>: tela cheia, sem acesso a outros programas, abas ou copiar e colar.</p>
+    <div class="aviso">Abra a prova <strong>somente por este botão</strong>. Provas abertas de outro jeito não são aceitas.
+      Ao enviar o formulário, a prova termina e o computador é liberado.</div>
+    <a id="iniciar" class="btn" href="#">Iniciar prova</a>
+    <div class="fallback">
+      Se o botão não abrir a prova: pressione <strong>Win + R</strong>, cole o texto abaixo e dê Enter.
+      <input id="linkAluno" readonly onclick="this.select()">
+      <button class="btn small" onclick="copiar('linkAluno', this)">Copiar</button>
+    </div>
+  </div>
+
+  <!-- Tela do PROFESSOR: link sem parâmetros -->
+  <div id="professor" class="hidden">
+    <h1>Gerar link da prova</h1>
+    <p>No Forms, use <strong>⋮ › Obter link pré-preenchido</strong>, preencha o campo
+      “Código da sessão” com <code>TT-ABCDEFGHIJ</code> e cole aqui o link gerado:</p>
+    <input id="formUrl" placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.123456=TT-ABCDEFGHIJ">
+    <button class="btn small" onclick="gerar()">Gerar link para o Classroom</button>
+    <div id="resultado" class="hidden">
+      <p>Link para colocar nas instruções da atividade no Classroom:</p>
+      <input id="linkGerado" readonly onclick="this.select()">
+      <button class="btn small" onclick="copiar('linkGerado', this)">Copiar</button>
+      <p><a id="testar" href="#" target="_blank">Abrir a tela do aluno para testar</a></p>
+    </div>
+    <p id="erro" class="aviso hidden"></p>
+  </div>
+
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const form = params.get('form');
+  const entry = params.get('e');
+  const pasta = location.origin + location.pathname.replace(/[^/]*$/, '');
+
+  if (form && /^(e\/)?[\w-]+$/.test(form) && entry && /^\d+$/.test(entry)) {
+    const prova = pasta + 'prova.html?form=' + encodeURIComponent(form) + '&e=' + entry;
+    const lockUrl = 'ms-edu-secureassessment:' + prova + '#enforceLockdown';
+    document.getElementById('iniciar').href = lockUrl;
+    document.getElementById('linkAluno').value = lockUrl;
+    document.getElementById('aluno').classList.remove('hidden');
+  } else {
+    document.getElementById('professor').classList.remove('hidden');
+  }
+
+  function gerar() {
+    const url = document.getElementById('formUrl').value;
+    const mForm = url.match(/\/forms\/d\/((?:e\/)?[\w-]+)/);
+    const mEntry = url.match(/entry\.(\d+)=/);
+    const erro = document.getElementById('erro');
+    let msg = '';
+    if (!mForm) msg = 'Não encontrei o ID do formulário nesse link.';
+    else if (!mEntry) msg = 'Esse link não é pré-preenchido: falta o campo “Código da sessão” (entry.NNN). Gere pelo menu ⋮ › Obter link pré-preenchido.';
+    erro.textContent = msg;
+    erro.classList.toggle('hidden', !msg);
+    document.getElementById('resultado').classList.toggle('hidden', !!msg);
+    if (msg) return;
+    const link = pasta + 'index.html?form=' + encodeURIComponent(mForm[1]) + '&e=' + mEntry[1];
+    document.getElementById('linkGerado').value = link;
+    document.getElementById('testar').href = link;
+  }
+
+  function copiar(id, btn) {
+    const el = document.getElementById(id);
+    el.select();
+    navigator.clipboard.writeText(el.value).then(() => { btn.textContent = 'Copiado!'; });
+  }
+</script>
+</body>
+</html>
