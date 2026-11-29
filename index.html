@@ -38,7 +38,7 @@
   <!-- Tela do PROFESSOR: link sem parâmetros -->
   <div id="professor" class="hidden">
     <h1>Gerar link da prova</h1>
-    <p>No Forms, use <strong>⋮ › Obter link pré-preenchido</strong>, preencha o campo
+    <p>No Forms, use <strong>⋮ › Preencher formulário automaticamente</strong>, preencha o campo
       “Código da sessão” com <code>TT-ABCDEFGHIJ</code> e cole aqui o link gerado:</p>
     <input id="formUrl" placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.123456=TT-ABCDEFGHIJ">
     <button class="btn small" onclick="gerar()">Gerar link para o Classroom</button>
@@ -75,7 +75,7 @@
     const erro = document.getElementById('erro');
     let msg = '';
     if (!mForm) msg = 'Não encontrei o ID do formulário nesse link.';
-    else if (!mEntry) msg = 'Esse link não é pré-preenchido: falta o campo “Código da sessão” (entry.NNN). Gere pelo menu ⋮ › Obter link pré-preenchido.';
+    else if (!mEntry) msg = 'Esse link não é pré-preenchido: falta o campo “Código da sessão” (entry.NNN). Gere pelo menu ⋮ › Preencher formulário automaticamente.';
     erro.textContent = msg;
     erro.classList.toggle('hidden', !msg);
     document.getElementById('resultado').classList.toggle('hidden', !!msg);
